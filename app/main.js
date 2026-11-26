@@ -1,0 +1,304 @@
+// main.js — Dompet Keluarga app logic: hash routing, five views, and all
+// controls (add / edit / delete transactions, budget limits, savings).
+// State lives in localStorage; the seed in data.js fills it on first load.
+
+import { CATEGORIES, HOUSEHOLD, INCOME_SOURCES, MONTHS, MONTH_LABELS, TREND, loadState, saveState, resetState } from './data.js';
+import { rupiah, rupiahShort, pct, formatDate, escapeHtml } from './format.js';
+import { donutChart, barChart } from './charts.js';
+
+let state = loadState();
+let month = '2026-11';
+let editingId = null;
+
+const view = document.getElementById('view');
+const monthSelect = document.getElementById('monthSelect');
+
+function categoryOf(id) { return CATEGORIES.find((c) => c.id === id) || CATEGORIES[CATEGORIES.length - 1]; }
+function monthTxns() { return state.transactions.filter((t) => t.month === month); }
+function monthIncome() { return monthTxns().filter((t) => t.kind === 'income').reduce((s, t) => s + t.amount, 0); }
+function monthSpent() { return monthTxns().filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0); }
+function spentByCategory() {
+  const out = {};
+  for (const c of CATEGORIES) out[c.id] = 0;
+  for (const t of monthTxns()) if (t.kind === 'expense') out[t.category] = (out[t.category] || 0) + t.amount;
+  return out;
+}
+function totalBudget() { return Object.values(state.budgets).reduce((s, v) => s + v, 0); }
+
+function budgetBar(used, limit) {
+  const p = Math.min(100, pct(used, limit));
+  const over = used > limit;
+  return `<div class="bar" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100">
+    <div class="bar-fill ${over ? 'over' : ''}" style="width:${p}%"></div></div>
+  <p class="bar-note">${rupiah(used)} dari ${rupiah(limit)} · ${p}%${over ? ' — <strong>melebihi batas!</strong>' : ''}</p>`;
+}
+
+function txnRow(t) {
+  const cat = t.kind === 'expense' ? categoryOf(t.category) : null;
+  return `<tr>
+    <td>${formatDate(t.date)}</td>
+    <td>${escapeHtml(t.note)}</td>
+    <td>${t.kind === 'expense' ? `<span class="chip" style="--chip:${cat.color}">${cat.icon} ${cat.label}</span>` : '<span class="chip chip-in">⬆ Pemasukan</span>'}</td>
+    <td class="num ${t.kind === 'income' ? 'in' : 'out'}">${t.kind === 'income' ? '+' : '−'}${rupiah(t.amount)}</td>
+    <td class="actions"><button data-edit="${t.id}" type="button">Ubah</button><button data-del="${t.id}" type="button" class="danger">Hapus</button></td>
+  </tr>`;
+}
+
+function txnForm(t) {
+  const isEdit = !!t;
+  const catOptions = CATEGORIES.map((c) => `<option value="${c.id}" ${t && t.category === c.id ? 'selected' : ''}>${c.icon} ${c.label}</option>`).join('');
+  return `<form id="txnForm" class="card form-card">
+    <h3>${isEdit ? 'Ubah transaksi' : 'Tambah transaksi baru'}</h3>
+    <label>Jenis
+      <select name="kind" id="kindField">
+        <option value="expense" ${!t || t.kind === 'expense' ? 'selected' : ''}>Pengeluaran</option>
+        <option value="income" ${t && t.kind === 'income' ? 'selected' : ''}>Pemasukan</option>
+      </select>
+    </label>
+    <label>Keterangan <input name="note" required maxlength="80" value="${t ? escapeHtml(t.note) : ''}" placeholder="cth. Belanja mingguan pasar"></label>
+    <label>Jumlah (Rp) <input name="amount" type="number" min="1000" step="500" required value="${t ? t.amount : ''}" placeholder="250000"></label>
+    <label id="catLabel">Kategori
+      <select name="category">${catOptions}</select>
+    </label>
+    <label>Tanggal <input name="date" type="date" required value="${t ? t.date : month + '-26'}"></label>
+    <div class="form-actions">
+      <button type="submit" class="btn-primary">${isEdit ? 'Simpan perubahan' : 'Simpan transaksi'}</button>
+      ${isEdit ? '<button type="button" id="cancelEdit">Batal</button>' : ''}
+    </div>
+  </form>`;
+}
+
+// ---------- Views ----------
+
+function renderDashboard() {
+  const income = monthIncome(), spent = monthSpent(), rest = income - spent;
+  const byCat = spentByCategory();
+  const slices = CATEGORIES.map((c) => ({ ...c, value: byCat[c.id], pct: pct(byCat[c.id], spent) })).filter((s) => s.value > 0);
+  const recent = monthTxns().slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+  const overCats = CATEGORIES.filter((c) => byCat[c.id] > state.budgets[c.id]);
+  const topGoal = state.savings.slice().sort((a, b) => (b.saved / b.target) - (a.saved / a.target))[0];
+
+  view.innerHTML = `
+  <section class="hero">
+    <div>
+      <p class="eyebrow">${HOUSEHOLD.name} · ${HOUSEHOLD.city} · ${MONTH_LABELS[month]}</p>
+      <h1>Uang keluarga terkendali,<br>hidup lebih tenang.</h1>
+      <p class="lede">Pemasukan ${rupiah(income)} bulan ini, pengeluaran ${rupiah(spent)}. Sisa <strong>${rupiah(rest)}</strong> bisa disisihkan untuk tabungan — ${overCats.length ? overCats.length + ' kategori melewati batas, cek halaman Anggaran.' : 'semua kategori masih dalam batas anggaran.'}</p>
+      <p><a class="btn-primary" href="#/transaksi">+ Tambah Transaksi</a> <a class="btn-ghost" href="#/anggaran">Lihat Anggaran</a></p>
+    </div>
+    <div class="hero-cards">
+      <div class="stat in"><span>Pemasukan</span><strong>${rupiah(income)}</strong><small>${INCOME_SOURCES.map((s) => s.label + ' ' + rupiahShort(s.amount)).join(' · ')}</small></div>
+      <div class="stat out"><span>Pengeluaran</span><strong>${rupiah(spent)}</strong><small>${pct(spent, income)}% dari pemasukan</small></div>
+      <div class="stat rest"><span>Sisa Bulan Ini</span><strong>${rupiah(rest)}</strong><small>target tabungan ${rupiahShort(500000)}/bulan</small></div>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <h2>Pengeluaran per kategori</h2>
+      ${donutChart(slices)}
+      <ul class="legend-list">${slices.map((s) => `<li><span class="swatch" style="background:${s.color}"></span>${s.label} — <strong>${rupiah(s.value)}</strong> (${s.pct}%)</li>`).join('')}</ul>
+    </div>
+    <div class="card">
+      <h2>Anggaran bulan ini</h2>
+      ${CATEGORIES.slice(0, 5).map((c) => `<div class="budget-row"><div class="budget-head"><span>${c.icon} ${c.label}</span><span>${pct(byCat[c.id], state.budgets[c.id])}%</span></div>${budgetBar(byCat[c.id], state.budgets[c.id])}</div>`).join('')}
+      <p><a href="#/anggaran">Semua kategori &amp; ubah batas →</a></p>
+    </div>
+  </section>
+
+  <section class="grid-2">
+    <div class="card">
+      <h2>Transaksi terbaru</h2>
+      <table class="txn"><thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="num">Jumlah</th></tr></thead>
+      <tbody>${recent.map((t) => txnRow(t).replace(/<td class="actions">.*?<\/td>/, '')).join('')}</tbody></table>
+      <p><a href="#/transaksi">Semua transaksi bulan ini →</a></p>
+    </div>
+    <div class="card">
+      <h2>Tabungan terdekat tercapai</h2>
+      <p><strong>${escapeHtml(topGoal.name)}</strong> — ${rupiah(topGoal.saved)} dari ${rupiah(topGoal.target)} (${pct(topGoal.saved, topGoal.target)}%)</p>
+      ${budgetBar(topGoal.saved, topGoal.target)}
+      <p class="muted">${escapeHtml(topGoal.note)}</p>
+      <p><a href="#/tabungan">Semua target tabungan →</a></p>
+    </div>
+  </section>`;
+}
+
+function renderTransaksi() {
+  const txns = monthTxns().slice().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  const editing = editingId ? state.transactions.find((t) => t.id === editingId) : null;
+  view.innerHTML = `
+  <section class="page-head"><div><h1>Transaksi ${MONTH_LABELS[month]}</h1>
+  <p class="lede">${txns.length} transaksi · pemasukan ${rupiah(monthIncome())} · pengeluaran ${rupiah(monthSpent())}</p></div>
+  <button class="btn-primary" id="addBtn" type="button">+ Tambah Transaksi</button></section>
+  <div id="formSlot">${editing ? txnForm(editing) : ''}</div>
+  <div class="card"><table class="txn">
+    <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="num">Jumlah</th><th></th></tr></thead>
+    <tbody>${txns.map(txnRow).join('') || '<tr><td colspan="5">Belum ada transaksi bulan ini.</td></tr>'}</tbody>
+  </table></div>
+  <p class="muted">Semua perubahan tersimpan otomatis di peramban ini. <button id="resetBtn" type="button" class="linklike">Kembalikan data contoh</button></p>`;
+  document.getElementById('addBtn').addEventListener('click', () => {
+    editingId = null;
+    document.getElementById('formSlot').innerHTML = txnForm(null);
+    wireTxnForm();
+    document.getElementById('formSlot').scrollIntoView({ behavior: 'smooth' });
+  });
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if (confirm('Kembalikan semua data ke contoh awal? Perubahan Anda akan hilang.')) { state = resetState(); saveState(state); route(); }
+  });
+  wireTxnForm();
+}
+
+function wireTxnForm() {
+  const form = document.getElementById('txnForm');
+  if (!form) return;
+  const kindField = document.getElementById('kindField');
+  const catLabel = document.getElementById('catLabel');
+  const syncKind = () => { catLabel.style.display = kindField.value === 'income' ? 'none' : ''; };
+  kindField.addEventListener('change', syncKind);
+  syncKind();
+  const cancel = document.getElementById('cancelEdit');
+  if (cancel) cancel.addEventListener('click', () => { editingId = null; route(); });
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const data = new FormData(form);
+    const amount = Math.round(Number(data.get('amount')));
+    const note = String(data.get('note')).trim();
+    const date = String(data.get('date'));
+    if (!note || !amount || amount <= 0 || !date) return;
+    const kind = String(data.get('kind'));
+    if (editingId) {
+      const t = state.transactions.find((x) => x.id === editingId);
+      Object.assign(t, { kind, note, amount, date, category: kind === 'income' ? '' : String(data.get('category')), month: date.slice(0, 7) });
+      editingId = null;
+    } else {
+      state.transactions.push({ id: 't' + Date.now(), month: date.slice(0, 7), date, kind, category: kind === 'income' ? '' : String(data.get('category')), note, amount });
+      if (!MONTHS.includes(date.slice(0, 7))) { /* month outside the seeded range: still stored and shown on its own */ }
+    }
+    saveState(state);
+    route();
+  });
+}
+
+function renderAnggaran() {
+  const byCat = spentByCategory();
+  view.innerHTML = `
+  <section class="page-head"><div><h1>Anggaran ${MONTH_LABELS[month]}</h1>
+  <p class="lede">Total batas ${rupiah(totalBudget())} · terpakai ${rupiah(monthSpent())} (${pct(monthSpent(), totalBudget())}%). Atur batas tiap kategori sesuai kebutuhan keluarga.</p></div></section>
+  <div class="grid-2">${CATEGORIES.map((c) => `
+    <div class="card">
+      <h2>${c.icon} ${c.label}</h2>
+      ${budgetBar(byCat[c.id], state.budgets[c.id])}
+      <form class="budget-form" data-cat="${c.id}">
+        <label>Batas bulanan (Rp) <input type="number" name="limit" min="0" step="50000" value="${state.budgets[c.id]}" required></label>
+        <button type="submit">Simpan batas</button>
+      </form>
+      <p class="muted">Sisa anggaran: <strong>${rupiah(Math.max(0, state.budgets[c.id] - byCat[c.id]))}</strong>${byCat[c.id] > state.budgets[c.id] ? ' — sudah lewat ' + rupiah(byCat[c.id] - state.budgets[c.id]) : ''}</p>
+    </div>`).join('')}
+  </div>`;
+  view.querySelectorAll('.budget-form').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const limit = Math.max(0, Math.round(Number(new FormData(f).get('limit')) || 0));
+    state.budgets[f.dataset.cat] = limit;
+    saveState(state);
+    route();
+  }));
+}
+
+function renderTabungan() {
+  const totalSaved = state.savings.reduce((s, g) => s + g.saved, 0);
+  const totalTarget = state.savings.reduce((s, g) => s + g.target, 0);
+  view.innerHTML = `
+  <section class="page-head"><div><h1>Tabungan &amp; Tujuan Keluarga</h1>
+  <p class="lede">Total terkumpul ${rupiah(totalSaved)} dari target ${rupiah(totalTarget)} (${pct(totalSaved, totalTarget)}%). Sisihkan dari sisa bulanan ${rupiah(monthIncome() - monthSpent())}.</p></div></section>
+  <div class="grid-2">${state.savings.map((g) => `
+    <div class="card">
+      <h2>🎯 ${escapeHtml(g.name)}</h2>
+      <p class="muted">${escapeHtml(g.note)}</p>
+      <p><strong>${rupiah(g.saved)}</strong> dari ${rupiah(g.target)} · ${pct(g.saved, g.target)}% · kurang ${rupiah(Math.max(0, g.target - g.saved))}</p>
+      ${budgetBar(g.saved, g.target)}
+      <form class="save-form" data-goal="${g.id}">
+        <label>Tambah tabungan (Rp) <input type="number" name="add" min="1000" step="1000" placeholder="100000" required></label>
+        <button type="submit">Tambah ke tabungan</button>
+      </form>
+    </div>`).join('')}
+  </div>
+  <div class="card"><h2>Buat tujuan baru</h2>
+    <form id="goalForm" class="inline-form">
+      <label>Nama tujuan <input name="name" required maxlength="60" placeholder="cth. Renovasi dapur"></label>
+      <label>Target (Rp) <input name="target" type="number" min="10000" step="10000" required placeholder="3000000"></label>
+      <label>Tabungan awal (Rp) <input name="saved" type="number" min="0" step="10000" value="0"></label>
+      <button type="submit" class="btn-primary">Buat tujuan</button>
+    </form>
+  </div>`;
+  view.querySelectorAll('.save-form').forEach((f) => f.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const add = Math.round(Number(new FormData(f).get('add')) || 0);
+    if (add <= 0) return;
+    const g = state.savings.find((x) => x.id === f.dataset.goal);
+    g.saved += add;
+    saveState(state);
+    route();
+  }));
+  document.getElementById('goalForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const data = new FormData(e.target);
+    const target = Math.round(Number(data.get('target')) || 0);
+    if (!String(data.get('name')).trim() || target <= 0) return;
+    state.savings.push({ id: 'g' + Date.now(), name: String(data.get('name')).trim(), target, saved: Math.max(0, Math.round(Number(data.get('saved')) || 0)), note: 'Tujuan baru keluarga.' });
+    saveState(state);
+    route();
+  });
+}
+
+function renderLaporan() {
+  const byCat = spentByCategory();
+  const rows = CATEGORIES.map((c) => ({ ...c, spent: byCat[c.id] })).sort((a, b) => b.spent - a.spent);
+  const prev = month === '2026-11' ? '2026-10' : null;
+  const prevSpent = prev ? state.transactions.filter((t) => t.month === prev && t.kind === 'expense').reduce((s, t) => s + t.amount, 0) : null;
+  const diff = prevSpent === null ? null : monthSpent() - prevSpent;
+  view.innerHTML = `
+  <section class="page-head"><div><h1>Laporan ${MONTH_LABELS[month]}</h1>
+  <p class="lede">Pengeluaran ${rupiah(monthSpent())}${diff === null ? '' : diff <= 0 ? ' — hemat ' + rupiah(-diff) + ' dibanding Oktober 2026' : ' — naik ' + rupiah(diff) + ' dibanding Oktober 2026'}.</p></div></section>
+  <div class="card"><h2>Tren 6 bulan: pemasukan vs pengeluaran</h2>${barChart(TREND)}
+  <p class="muted">November 2026 menjadi bulan paling hemat: pengeluaran ${rupiah(monthSpent())} dari pemasukan ${rupiah(monthIncome())}.</p></div>
+  <div class="card"><h2>Rincian per kategori — ${MONTH_LABELS[month]}</h2>
+  <table class="txn"><thead><tr><th>Kategori</th><th>Batas</th><th class="num">Terpakai</th><th class="num">Sisa</th><th class="num">%</th></tr></thead>
+  <tbody>${rows.map((c) => `<tr><td>${c.icon} ${c.label}</td><td>${rupiah(state.budgets[c.id])}</td><td class="num">${rupiah(c.spent)}</td><td class="num">${rupiah(state.budgets[c.id] - c.spent)}</td><td class="num">${pct(c.spent, state.budgets[c.id])}%</td></tr>`).join('')}</tbody></table></div>
+  <div class="card"><h2>Tiga catatan untuk keluarga</h2>
+  <ol class="tips">
+    <li><strong>Makanan masih terbesar</strong> (${rupiah(byCat.makanan)}, ${pct(byCat.makanan, monthSpent())}% pengeluaran). Belanja mingguan sekali jalan menghemat ongkos dan jajanan.</li>
+    <li><strong>Transportasi terkendali</strong> (${rupiah(byCat.transport)} dari batas ${rupiah(state.budgets.transport)}). Pertahankan naik TransJakarta untuk perjalanan kantor.</li>
+    <li><strong>Sisa ${rupiah(monthIncome() - monthSpent())}</strong> bulan ini: sisihkan ${rupiah(500000)} ke Dana Darurat sebelum dipakai yang lain.</li>
+  </ol></div>`;
+}
+
+// ---------- Routing ----------
+
+const ROUTES = { dashboard: renderDashboard, transaksi: renderTransaksi, anggaran: renderAnggaran, tabungan: renderTabungan, laporan: renderLaporan };
+
+function route() {
+  const hash = location.hash.replace(/^#\/?/, '') || 'dashboard';
+  const name = ROUTES[hash] ? hash : 'dashboard';
+  document.querySelectorAll('.mainnav a').forEach((a) => a.classList.toggle('active', a.dataset.route === name));
+  ROUTES[name]();
+  window.scrollTo(0, 0);
+}
+
+view.addEventListener('click', (e) => {
+  const editBtn = e.target.closest('[data-edit]');
+  const delBtn = e.target.closest('[data-del]');
+  if (editBtn) { editingId = editBtn.dataset.edit; location.hash = '#/transaksi'; route(); return; }
+  if (delBtn) {
+    const t = state.transactions.find((x) => x.id === delBtn.dataset.del);
+    if (t && confirm('Hapus transaksi "' + t.note + '" (' + rupiah(t.amount) + ')?')) {
+      state.transactions = state.transactions.filter((x) => x.id !== t.id);
+      saveState(state);
+      route();
+    }
+  }
+});
+
+monthSelect.innerHTML = MONTHS.map((m) => `<option value="${m}" ${m === month ? 'selected' : ''}>${MONTH_LABELS[m]}</option>`).join('');
+monthSelect.addEventListener('change', () => { month = monthSelect.value; route(); });
+window.addEventListener('hashchange', () => { editingId = null; route(); });
+route();

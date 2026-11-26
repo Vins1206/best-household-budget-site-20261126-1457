@@ -1,0 +1,38 @@
+# Dompet Keluarga — Household Budget Site
+
+[![make.fun · best-household-budget-site-20261126-1457](https://make.fun/badge/best-household-budget-site-20261126-1457.svg)](https://make.fun/bounty/best-household-budget-site-20261126-1457?utm_source=github&utm_medium=readme&utm_campaign=best-household-budget-site-20261126-1457)
+[![rank](https://make.fun/badge/best-household-budget-site-20261126-1457/Vins1206/best-household-budget-site-20261126-1457/rank.svg)](https://make.fun/bounty/best-household-budget-site-20261126-1457/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-household-budget-site-20261126-1457)
+[![reward](https://make.fun/badge/best-household-budget-site-20261126-1457/Vins1206/best-household-budget-site-20261126-1457/reward.svg)](https://make.fun/bounty/best-household-budget-site-20261126-1457?utm_source=github&utm_medium=readme&utm_campaign=best-household-budget-site-20261126-1457)
+
+**Dompet Keluarga** is a household budget site for an Indonesian family (Keluarga Prasetyo, Jakarta), built for the make.fun bounty [Make the best household budget site](https://make.fun/bounty/best-household-budget-site-20261126-1457). It runs entirely from static files — no build step, no network request, no account. All figures are realistic rupiah amounts, pre-filled for November 2026, and every control works.
+
+## What it does
+
+- **Dasbor** — monthly income vs spending (Rp 12.500.000 in, Rp 8.735.000 out, Rp 3.765.000 left), a donut chart of spending per category, budget progress bars, recent transactions, and the nearest savings goal.
+- **Transaksi** — full transaction list for the month, with add / edit / delete. Income and expenses, per category, saved in the browser (localStorage).
+- **Anggaran** — a monthly spending limit per category with progress bars and over-budget warnings; every limit is editable.
+- **Tabungan** — savings goals (Dana Darurat, Liburan Keluarga, DP Motor) with progress, add-to-savings contributions, and a form to create a new goal.
+- **Laporan** — a 6-month income-vs-spending bar chart (pure SVG), a per-category breakdown table, and three practical notes for the family.
+- **Bulan picker** — switch between October and November 2026; figures update everywhere.
+
+## How to run
+
+Serve `app/` with any static server, or:
+
+```sh
+node serve.ts
+# open http://localhost:8080
+```
+
+Then open `app/index.html` in desktop Chrome or on a phone. Data is stored only in the browser; the "Kembalikan data contoh" button restores the seed data.
+
+## Layout
+
+- `main.ts` — the entry program (Node 22, stdlib only): copies `app/` and `screenshots/` to `/output` and writes `dossier.json` via `vendor/makefun-frontend.ts`.
+- `app/` — the site: `index.html`, `style.css`, `main.js` (routing + views + controls), `data.js` (seed data + storage), `format.js` (rupiah/date helpers), `charts.js` (pure-SVG donut + bar charts).
+- `screenshots/` — real renders of the site taken in headless Chrome in this session.
+- `vendor/makefun-frontend.ts` — the kit's copy, unchanged.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

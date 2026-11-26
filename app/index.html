@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dompet Keluarga — Anggaran Rumah Tangga</title>
+<meta name="description" content="Dompet Keluarga: catat pemasukan dan pengeluaran rumah tangga, pantau anggaran tiap kategori, dan kejar target tabungan — semua tersimpan di perangkat Anda.">
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <a class="brand" href="#/dashboard"><span class="brand-mark">Rp</span><span class="brand-name">Dompet&nbsp;Keluarga</span></a>
+    <nav class="mainnav" aria-label="Navigasi utama">
+      <a href="#/dashboard" data-route="dashboard">Dasbor</a>
+      <a href="#/transaksi" data-route="transaksi">Transaksi</a>
+      <a href="#/anggaran" data-route="anggaran">Anggaran</a>
+      <a href="#/tabungan" data-route="tabungan">Tabungan</a>
+      <a href="#/laporan" data-route="laporan">Laporan</a>
+    </nav>
+    <label class="month-picker">Bulan
+      <select id="monthSelect" aria-label="Pilih bulan"></select>
+    </label>
+  </div>
+</header>
+<main id="view" class="wrap"></main>
+<footer class="footer">
+  <div class="wrap">
+    <p><strong>Dompet Keluarga</strong> — anggaran rumah tangga Keluarga Prasetyo, Jakarta. Data contoh tersimpan di peramban Anda (localStorage); tidak ada data yang dikirim ke mana pun.</p>
+    <p class="muted">Tips: tambah transaksi lewat tombol “+ Tambah Transaksi”, atur batas tiap kategori di halaman Anggaran, dan sisihkan tabungan di halaman Tabungan.</p>
+  </div>
+</footer>
+</body>
+</html>
