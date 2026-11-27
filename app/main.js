@@ -25,17 +25,17 @@ function spentByCategory() {
 }
 function totalBudget() { return Object.values(state.budgets).reduce((s, v) => s + v, 0); }
 
-function budgetBar(used, limit) {
+function budgetBar(used, limit, goodOver = false) {
   const p = Math.min(100, pct(used, limit));
   const over = used > limit;
   return `<div class="bar" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100">
-    <div class="bar-fill ${over ? 'over' : ''}" style="width:${p}%"></div></div>
-  <p class="bar-note">${rupiah(used)} dari ${rupiah(limit)} · ${p}%${over ? ' — <strong>melebihi batas!</strong>' : ''}</p>`;
+    <div class="bar-fill ${over && !goodOver ? 'over' : ''}" style="width:${p}%"></div></div>
+  <p class="bar-note">${rupiah(used)} dari ${rupiah(limit)} · ${p}%${over ? (goodOver ? ' — <strong>melebihi target, bagus!</strong>' : ' — <strong>melebihi batas!</strong>') : ''}</p>`;
 }
 
 function txnRow(t) {
   const cat = t.kind === 'expense' ? categoryOf(t.category) : null;
-  return `<tr>
+  return `<tr data-note="${escapeHtml(t.note)}" data-cat="${t.kind === 'income' ? 'income' : t.category}">
     <td>${formatDate(t.date)}</td>
     <td>${escapeHtml(t.note)}</td>
     <td>${t.kind === 'expense' ? `<span class="chip" style="--chip:${cat.color}">${cat.icon} ${cat.label}</span>` : '<span class="chip chip-in">⬆ Pemasukan</span>'}</td>
@@ -77,13 +77,15 @@ function renderDashboard() {
   const recent = monthTxns().slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
   const overCats = CATEGORIES.filter((c) => byCat[c.id] > state.budgets[c.id]);
   const topGoal = state.savings.slice().sort((a, b) => (b.saved / b.target) - (a.saved / a.target))[0];
+  const prevMonthSpent = month === '2026-11' ? state.transactions.filter((t) => t.month === '2026-10' && t.kind === 'expense').reduce((s, t) => s + t.amount, 0) : 0;
+  const momLine = prevMonthSpent ? ` Dibanding Oktober (${rupiah(prevMonthSpent)}), pengeluaran bulan ini ${spent <= prevMonthSpent ? 'turun' : 'naik'} ${rupiah(Math.abs(spent - prevMonthSpent))}.` : '';
 
   view.innerHTML = `
   <section class="hero">
     <div>
       <p class="eyebrow">${HOUSEHOLD.name} · ${HOUSEHOLD.city} · ${MONTH_LABELS[month]}</p>
       <h1>Uang keluarga terkendali,<br>hidup lebih tenang.</h1>
-      <p class="lede">Pemasukan ${rupiah(income)} bulan ini, pengeluaran ${rupiah(spent)}. Sisa <strong>${rupiah(rest)}</strong> bisa disisihkan untuk tabungan — ${overCats.length ? overCats.length + ' kategori melewati batas, cek halaman Anggaran.' : 'semua kategori masih dalam batas anggaran.'}</p>
+      <p class="lede">Pemasukan ${rupiah(income)} bulan ini, pengeluaran ${rupiah(spent)}. Sisa <strong>${rupiah(rest)}</strong> bisa disisihkan untuk tabungan — ${overCats.length ? overCats.length + ' kategori melewati batas, cek halaman Anggaran.' : 'semua kategori masih dalam batas anggaran.'}${momLine}</p>
       <p><a class="btn-primary" href="#/transaksi">+ Tambah Transaksi</a> <a class="btn-ghost" href="#/anggaran">Lihat Anggaran</a></p>
     </div>
     <div class="hero-cards">
@@ -116,7 +118,7 @@ function renderDashboard() {
     <div class="card">
       <h2>Tabungan terdekat tercapai</h2>
       <p><strong>${escapeHtml(topGoal.name)}</strong> — ${rupiah(topGoal.saved)} dari ${rupiah(topGoal.target)} (${pct(topGoal.saved, topGoal.target)}%)</p>
-      ${budgetBar(topGoal.saved, topGoal.target)}
+      ${budgetBar(topGoal.saved, topGoal.target, true)}
       <p class="muted">${escapeHtml(topGoal.note)}</p>
       <p><a href="#/tabungan">Semua target tabungan →</a></p>
     </div>
@@ -131,6 +133,11 @@ function renderTransaksi() {
   <p class="lede">${txns.length} transaksi · pemasukan ${rupiah(monthIncome())} · pengeluaran ${rupiah(monthSpent())}</p></div>
   <button class="btn-primary" id="addBtn" type="button">+ Tambah Transaksi</button></section>
   <div id="formSlot">${editing ? txnForm(editing) : ''}</div>
+  <div class="card filter-row">
+    <label>Cari transaksi <input type="search" id="txnSearch" placeholder="cth. pasar, listrik, SPP…"></label>
+    <label>Kategori <select id="txnCat"><option value="">Semua kategori</option><option value="income">⬆ Pemasukan</option>${CATEGORIES.map((c) => `<option value="${c.id}">${c.icon} ${c.label}</option>`).join('')}</select></label>
+    <p class="muted" id="txnCount"></p>
+  </div>
   <div class="card"><table class="txn">
     <thead><tr><th>Tanggal</th><th>Keterangan</th><th>Kategori</th><th class="num">Jumlah</th><th></th></tr></thead>
     <tbody>${txns.map(txnRow).join('') || '<tr><td colspan="5">Belum ada transaksi bulan ini.</td></tr>'}</tbody>
@@ -145,6 +152,22 @@ function renderTransaksi() {
   document.getElementById('resetBtn').addEventListener('click', () => {
     if (confirm('Kembalikan semua data ke contoh awal? Perubahan Anda akan hilang.')) { state = resetState(); saveState(state); route(); }
   });
+  const searchEl = document.getElementById('txnSearch');
+  const catEl = document.getElementById('txnCat');
+  const applyFilter = () => {
+    const q = searchEl.value.trim().toLowerCase();
+    const cat = catEl.value;
+    let shown = 0;
+    view.querySelectorAll('table.txn tbody tr').forEach((row) => {
+      const ok = (!q || (row.dataset.note || '').toLowerCase().includes(q)) && (!cat || row.dataset.cat === cat);
+      row.style.display = ok ? '' : 'none';
+      if (ok) shown++;
+    });
+    document.getElementById('txnCount').textContent = shown + ' dari ' + txns.length + ' transaksi ditampilkan.';
+  };
+  searchEl.addEventListener('input', applyFilter);
+  catEl.addEventListener('change', applyFilter);
+  applyFilter();
   wireTxnForm();
 }
 
@@ -215,7 +238,7 @@ function renderTabungan() {
       <h2>🎯 ${escapeHtml(g.name)}</h2>
       <p class="muted">${escapeHtml(g.note)}</p>
       <p><strong>${rupiah(g.saved)}</strong> dari ${rupiah(g.target)} · ${pct(g.saved, g.target)}% · kurang ${rupiah(Math.max(0, g.target - g.saved))}</p>
-      ${budgetBar(g.saved, g.target)}
+      ${budgetBar(g.saved, g.target, true)}
       <form class="save-form" data-goal="${g.id}">
         <label>Tambah tabungan (Rp) <input type="number" name="add" min="1000" step="1000" placeholder="100000" required></label>
         <button type="submit">Tambah ke tabungan</button>
@@ -256,11 +279,29 @@ function renderLaporan() {
   const prev = month === '2026-11' ? '2026-10' : null;
   const prevSpent = prev ? state.transactions.filter((t) => t.month === prev && t.kind === 'expense').reduce((s, t) => s + t.amount, 0) : null;
   const diff = prevSpent === null ? null : monthSpent() - prevSpent;
+  const needs = ['makanan', 'transport', 'tagihan', 'pendidikan', 'kesehatan'].reduce((s, id) => s + byCat[id], 0);
+  const wants = byCat.hiburan + byCat.belanja + byCat.lainnya;
+  const saved = monthIncome() - monthSpent();
+  const ruleRow = (label, value, targetPct, detail, goodOver = false) => {
+    const target = Math.round(monthIncome() * targetPct / 100);
+    return `<div class="rule-row"><div class="rule-head"><span>${label}</span><span>${pct(value, monthIncome())}% (target ${targetPct}%)</span></div>${budgetBar(value, target, goodOver)}<p class="bar-note">${detail}</p></div>`;
+  };
+  const ruleRows = ruleRow('🏠 Kebutuhan — 50%', needs, 50, rupiah(needs) + ' untuk makan, transport, tagihan, pendidikan, dan kesehatan.')
+    + ruleRow('🎬 Keinginan — 30%', wants, 30, rupiah(wants) + ' untuk hiburan, pakaian, dan lain-lain.')
+    + ruleRow('💰 Tabungan — 20%', Math.max(0, saved), 20, rupiah(Math.max(0, saved)) + ' sisa bulan ini yang bisa ditabung.', true);
+  const ruleVerdict = saved >= monthIncome() * 0.2
+    ? '✅ Bulan ini keluarga menabung di atas target 20% — pertahankan, dan pindahkan sisanya ke Dana Darurat begitu gajian.'
+    : '⚠️ Tabungan bulan ini di bawah target 20%. Pangkas sedikit keinginan, dan sisanya akan naik dengan sendirinya.';
   view.innerHTML = `
   <section class="page-head"><div><h1>Laporan ${MONTH_LABELS[month]}</h1>
-  <p class="lede">Pengeluaran ${rupiah(monthSpent())}${diff === null ? '' : diff <= 0 ? ' — hemat ' + rupiah(-diff) + ' dibanding Oktober 2026' : ' — naik ' + rupiah(diff) + ' dibanding Oktober 2026'}.</p></div></section>
+  <p class="lede">Pengeluaran ${rupiah(monthSpent())}${diff === null ? '' : diff <= 0 ? ' — hemat ' + rupiah(-diff) + ' dibanding Oktober 2026' : ' — naik ' + rupiah(diff) + ' dibanding Oktober 2026'}.</p></div>
+  <button class="btn-ghost" id="printBtn" type="button">🖨 Cetak laporan</button></section>
   <div class="card"><h2>Tren 6 bulan: pemasukan vs pengeluaran</h2>${barChart(TREND)}
   <p class="muted">November 2026 menjadi bulan paling hemat: pengeluaran ${rupiah(monthSpent())} dari pemasukan ${rupiah(monthIncome())}.</p></div>
+  <div class="card"><h2>Aturan 50/30/20 — kebutuhan, keinginan, tabungan</h2>
+  <p class="muted">Patokan klasik anggaran rumah tangga: 50% pemasukan untuk kebutuhan, 30% untuk keinginan, 20% ditabung. Bulan ini keluarga memakai:</p>
+  ${ruleRows}
+  <p>${ruleVerdict}</p></div>
   <div class="card"><h2>Rincian per kategori — ${MONTH_LABELS[month]}</h2>
   <table class="txn"><thead><tr><th>Kategori</th><th>Batas</th><th class="num">Terpakai</th><th class="num">Sisa</th><th class="num">%</th></tr></thead>
   <tbody>${rows.map((c) => `<tr><td>${c.icon} ${c.label}</td><td>${rupiah(state.budgets[c.id])}</td><td class="num">${rupiah(c.spent)}</td><td class="num">${rupiah(state.budgets[c.id] - c.spent)}</td><td class="num">${pct(c.spent, state.budgets[c.id])}%</td></tr>`).join('')}</tbody></table></div>
@@ -270,6 +311,7 @@ function renderLaporan() {
     <li><strong>Transportasi terkendali</strong> (${rupiah(byCat.transport)} dari batas ${rupiah(state.budgets.transport)}). Pertahankan naik TransJakarta untuk perjalanan kantor.</li>
     <li><strong>Sisa ${rupiah(monthIncome() - monthSpent())}</strong> bulan ini: sisihkan ${rupiah(500000)} ke Dana Darurat sebelum dipakai yang lain.</li>
   </ol></div>`;
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
 }
 
 // ---------- Routing ----------

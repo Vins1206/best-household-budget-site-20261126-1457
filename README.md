@@ -9,10 +9,10 @@
 ## What it does
 
 - **Dasbor** — monthly income vs spending (Rp 12.500.000 in, Rp 8.735.000 out, Rp 3.765.000 left), a donut chart of spending per category, budget progress bars, recent transactions, and the nearest savings goal.
-- **Transaksi** — full transaction list for the month, with add / edit / delete. Income and expenses, per category, saved in the browser (localStorage).
+- **Transaksi** — full transaction list for the month, with add / edit / delete, plus a live search box and a category filter. Income and expenses, per category, saved in the browser (localStorage).
 - **Anggaran** — a monthly spending limit per category with progress bars and over-budget warnings; every limit is editable.
 - **Tabungan** — savings goals (Dana Darurat, Liburan Keluarga, DP Motor) with progress, add-to-savings contributions, and a form to create a new goal.
-- **Laporan** — a 6-month income-vs-spending bar chart (pure SVG), a per-category breakdown table, and three practical notes for the family.
+- **Laporan** — a 6-month income-vs-spending bar chart (pure SVG), a per-category breakdown table, a 50/30/20 needs/wants/savings check against the classic budgeting rule, three practical notes for the family, and a print button for the report.
 - **Bulan picker** — switch between October and November 2026; figures update everywhere.
 
 ## How to run
