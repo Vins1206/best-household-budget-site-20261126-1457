@@ -12,7 +12,7 @@
 // Run it outside the grader with MAKEFUN_OUTPUT_DIR standing in for
 // /output:  mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-frontend.ts';
@@ -38,3 +38,7 @@ writeFileSync(
     app_max_bytes: 16777216,
   }),
 );
+
+// Operator feedback only (stdout): /output bytes are unchanged by this line.
+const handedInShots = readdirSync(join(outputDir, 'screenshots')).length;
+console.log(`Dompet Keluarga handed in: app/ + ${handedInShots} screenshots + dossier.json -> ${outputDir}`);

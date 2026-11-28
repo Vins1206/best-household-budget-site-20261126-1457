@@ -50,6 +50,17 @@ export const TREND = [
   { month: 'Nov 26', income: 12500000, spent: 7135000 },
 ];
 
+// Recurring monthly bills with their due days — tracked on the Anggaran
+// page, where the family ticks each one off as paid for the month.
+export const BILLS = [
+  { id: 'b1', name: 'SPP anak pertama', dueDay: 10, amount: 750000, category: 'pendidikan' },
+  { id: 'b2', name: 'Air PDAM + iuran keamanan', dueDay: 8, amount: 185000, category: 'tagihan' },
+  { id: 'b3', name: 'Internet & TV kabel', dueDay: 15, amount: 349000, category: 'tagihan' },
+  { id: 'b4', name: 'Les matematika anak pertama', dueDay: 16, amount: 400000, category: 'pendidikan' },
+  { id: 'b5', name: 'Listrik PLN', dueDay: 20, amount: 412000, category: 'tagihan' },
+  { id: 'b6', name: 'Pulsa & paket data keluarga', dueDay: 25, amount: 220000, category: 'tagihan' },
+];
+
 export const SAVINGS_SEED = [
   { id: 'darurat', name: 'Dana Darurat', target: 10000000, saved: 7250000, note: '6x pengeluaran pokok — keamanan keluarga dulu.' },
   { id: 'liburan', name: 'Liburan Keluarga ke Yogyakarta', target: 5000000, saved: 2100000, note: 'Berangkat libur sekolah Desember.' },
@@ -102,13 +113,17 @@ export function loadState() {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (parsed && Array.isArray(parsed.transactions) && parsed.budgets && Array.isArray(parsed.savings)) return parsed;
+      if (parsed && Array.isArray(parsed.transactions) && parsed.budgets && Array.isArray(parsed.savings)) {
+        if (!parsed.paidBills) parsed.paidBills = {};
+        return parsed;
+      }
     }
   } catch { /* corrupted storage: fall back to the seed */ }
   return {
     transactions: TRANSACTIONS_SEED.map((t) => ({ ...t })),
     budgets: { ...BUDGETS },
     savings: SAVINGS_SEED.map((s) => ({ ...s })),
+    paidBills: {},
   };
 }
 
