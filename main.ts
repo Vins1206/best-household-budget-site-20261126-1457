@@ -41,4 +41,5 @@ writeFileSync(
 
 // Operator feedback only (stdout): /output bytes are unchanged by this line.
 const handedInShots = readdirSync(join(outputDir, 'screenshots')).length;
-console.log(`Dompet Keluarga handed in: app/ + ${handedInShots} screenshots + dossier.json -> ${outputDir}`);
+const handedInAppFiles = readdirSync(join(outputDir, 'app')).length;
+console.log(`Dompet Keluarga handed in: app/ (${handedInAppFiles} files) + ${handedInShots} screenshots + dossier.json -> ${outputDir}`);

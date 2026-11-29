@@ -191,6 +191,26 @@ form input, form select {
 .rule-row { margin-bottom: 16px; }
 .rule-head { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 6px; }
 
+/* Calculator output + dark mode */
+.calc-out { font-size: 1.02rem; background: var(--green-soft); border-radius: 10px; padding: 12px 14px; }
+.theme-btn { background: transparent; border: 1px solid #9db8a9; color: #fff; border-radius: 999px; padding: 7px 12px; font-weight: 600; }
+[data-theme="dark"] {
+  --green: #4cc38a; --green-soft: #1d2b23; --ink: #e9f1ea; --muted: #a9bcb0;
+  --line: #33473a; --card: #1c2a21; --paper: #121c16;
+}
+[data-theme="dark"] .lede { color: #c4d4c9; }
+[data-theme="dark"] .hero { background: linear-gradient(135deg, #1c2a21, #152219); }
+[data-theme="dark"] .stat.rest { background: #0d3524; }
+[data-theme="dark"] form input, [data-theme="dark"] form select, [data-theme="dark"] .month-picker select {
+  background: #243529; color: var(--ink); border-color: #3c5747;
+}
+[data-theme="dark"] .bar { background: #2c4034; }
+[data-theme="dark"] .alert-strip { background: #3a2f14; color: #f0d48a; border-color: #8a6d2f; }
+[data-theme="dark"] button { background: #243529; color: var(--ink); }
+[data-theme="dark"] .btn-primary, [data-theme="dark"] button[type="submit"] { background: var(--green); color: #0d2417; }
+[data-theme="dark"] .chip { background: #243529; }
+[data-theme="dark"] .theme-btn { background: transparent; color: #fff; }
+
 /* Print: the report only, no navigation or buttons */
 @media print {
   .topbar, .footer, .btn-primary, .btn-ghost, button, .filter-row, #printBtn { display: none !important; }

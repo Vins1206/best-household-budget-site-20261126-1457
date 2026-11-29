@@ -50,6 +50,17 @@ export const TREND = [
   { month: 'Nov 26', income: 12500000, spent: 7135000 },
 ];
 
+// Which family member each seeded expense belongs to (the transaction form
+// stores the same field on new entries). Income has no member.
+export const TXN_MEMBERS = {
+  t03: 'Ibu', t04: 'Ayah', t05: 'Ayah', t06: 'Ayah', t07: 'Anak', t08: 'Ibu',
+  t09: 'Bersama', t10: 'Ibu', t11: 'Anak', t12: 'Ayah', t13: 'Anak', t14: 'Ayah',
+  t15: 'Bersama', t16: 'Anak', t17: 'Ayah', t18: 'Ibu', t19: 'Ayah', t20: 'Bersama',
+  t21: 'Ayah', t22: 'Ibu',
+  t25: 'Ibu', t26: 'Ayah', t27: 'Anak', t28: 'Ibu', t29: 'Ayah', t30: 'Ayah',
+  t31: 'Anak', t32: 'Anak', t33: 'Bersama', t34: 'Ayah',
+};
+
 // Recurring monthly bills with their due days — tracked on the Anggaran
 // page, where the family ticks each one off as paid for the month.
 export const BILLS = [

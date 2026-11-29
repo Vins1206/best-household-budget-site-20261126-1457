@@ -12,7 +12,9 @@
 - **Transaksi** — full transaction list for the month, with add / edit / delete, a live search box, a category filter, and a one-click CSV download of the month. Income and expenses, per category, saved in the browser (localStorage).
 - **Anggaran** — a monthly spending limit per category with progress bars and over-budget warnings (every limit editable), plus the recurring-bills tracker: six monthly bills with due days (SPP, listrik, internet, PDAM, les, pulsa) that the family ticks off as paid.
 - **Tabungan** — savings goals (Dana Darurat, Liburan Keluarga, DP Motor) with progress, add-to-savings contributions, a projected completion month per goal at Rp 500 rb/month, and a form to create a new goal.
-- **Laporan** — a 6-month income-vs-spending bar chart (pure SVG), a per-category breakdown table, a 50/30/20 needs/wants/savings check against the classic budgeting rule, three practical notes for the family, and a print button for the report.
+- **Laporan** — a 6-month income-vs-spending bar chart (pure SVG), a per-category breakdown table, a 50/30/20 needs/wants/savings check against the classic budgeting rule, a per-family-member spending breakdown (Ayah / Ibu / Anak / Bersama, summed from the member field on every transaction), three practical notes for the family, and a print button for the report.
+- **Kalkulator** — three live calculators with realistic pre-filled examples: an installment (cicilan) calculator with effective-interest math, an emergency-fund calculator (target = 3–12× monthly essentials, pre-filled from the family's real needs spending and current Dana Darurat), and a savings-goal calculator (target + timeframe → monthly deposit needed).
+- A **dark mode** toggle in the header (persisted), a month picker (October/November 2026), and full add / edit / delete on every transaction — including which family member it belongs to.
 - **Bulan picker** — switch between October and November 2026; figures update everywhere.
 
 ## How to run

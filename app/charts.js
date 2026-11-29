@@ -21,7 +21,7 @@ export function donutChart(slices, size = 220) {
   const shortLabel = top ? (top.label.length > 14 ? top.label.slice(0, 13) + '…' : top.label) : '';
   return `<svg viewBox="0 0 ${size} ${size}" class="donut" role="img" aria-label="Diagram lingkaran pengeluaran per kategori">
     ${parts.join('')}
-    <circle cx="${cx}" cy="${cy}" r="${inner}" fill="#ffffff"/>
+    <circle cx="${cx}" cy="${cy}" r="${inner}" style="fill:var(--card)"/>
     <text x="${cx}" y="${cy - 4}" text-anchor="middle" class="donut-total">${top ? top.pct + '%' : ''}</text>
     <text x="${cx}" y="${cy + 16}" text-anchor="middle" class="donut-label">${shortLabel}</text>
   </svg>`;
